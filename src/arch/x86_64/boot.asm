@@ -2,18 +2,20 @@
 ; Multiboot-совместимый загрузчик для GRUB/QEMU
 
 section .multiboot
-    ; Multiboot header константы
-    MULTIBOOT_MAGIC        equ 0x1BADB002
-    MULTIBOOT_PAGE_ALIGN   equ 1 << 0
-    MULTIBOOT_MEMORY_INFO  equ 1 << 1
-    MULTIBOOT_FLAGS        equ MULTIBOOT_PAGE_ALIGN | MULTIBOOT_MEMORY_INFO
-    MULTIBOOT_CHECKSUM     equ -(MULTIBOOT_MAGIC + MULTIBOOT_FLAGS)
-
-    ; Multiboot header
-    align 4
-    dd MULTIBOOT_MAGIC
-    dd MULTIBOOT_FLAGS
-    dd MULTIBOOT_CHECKSUM
+    ; Multiboot2 header для 64-битного ядра
+    align 8
+multiboot_header_start:
+    dd 0xE85250D6                ; Multiboot2 magic number
+    dd 0                         ; Architecture: 0 = i386 protected mode
+    dd multiboot_header_end - multiboot_header_start  ; Header length
+    dd -(0xE85250D6 + 0 + (multiboot_header_end - multiboot_header_start))  ; Checksum
+    
+    ; End tag
+    align 8
+    dw 0    ; type
+    dw 0    ; flags
+    dd 8    ; size
+multiboot_header_end:
 
 section .bss
     ; Стек (16 КБ)
@@ -50,15 +52,8 @@ _start:
     ; Загружаем 64-битный GDT
     lgdt [gdt64.pointer]
 
-    ; Обновляем селекторы сегментов
-    mov ax, gdt64.data
-    mov ss, ax
-    mov ds, ax
-    mov es, ax
-    mov fs, ax
-    mov gs, ax
-
     ; Делаем far jump в 64-битный код
+    ; Это установит CS в code selector и переключит процессор в long mode
     jmp gdt64.code:long_mode_start
 
 ; Проверка поддержки CPUID
@@ -172,18 +167,21 @@ gdt64:
     dw $ - gdt64 - 1
     dq gdt64
 
-section .text
     bits 64
 long_mode_start:
     ; Теперь мы в 64-битном режиме!
     
-    ; Очищаем сегментные регистры
+    ; В 64-битном режиме большинство сегментных регистров игнорируются
+    ; Устанавливаем их в 0 (кроме FS и GS, которые можно использовать)
     xor ax, ax
     mov ss, ax
     mov ds, ax
     mov es, ax
     mov fs, ax
     mov gs, ax
+
+    ; Устанавливаем стек для 64-bit режима
+    mov rsp, stack_top
 
     ; Вызываем C функцию kernel_main
     extern kernel_main
