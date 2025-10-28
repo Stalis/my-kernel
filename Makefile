@@ -7,7 +7,7 @@ LD = x86_64-elf-ld
 
 # Флаги
 ASFLAGS = -f elf64
-CFLAGS = -std=c11 -ffreestanding -O2 -Wall -Wextra -nostdlib -lgcc -m64 -mcmodel=large -mno-red-zone -mno-mmx -mno-sse -mno-sse2
+CFLAGS = -std=c11 -ffreestanding -O2 -Wall -Wextra -nostdlib -lgcc -m64 -mcmodel=large -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -I$(SRC_DIR)
 LDFLAGS = -m elf_x86_64 -T linker.ld -nostdlib
 
 # Директории
@@ -18,13 +18,15 @@ ISO_DIR = $(BUILD_DIR)/iso
 ISO_BOOT_DIR = $(ISO_DIR)/boot
 ISO_GRUB_DIR = $(ISO_BOOT_DIR)/grub
 
+# Автоматический поиск всех C файлов в src/
+C_SOURCES = $(shell find $(SRC_DIR) -name '*.c')
+
 # Исходные файлы
 ASM_SOURCES = $(ARCH_DIR)/boot.asm
-C_SOURCES = $(SRC_DIR)/kernel.c
 
 # Объектные файлы
 ASM_OBJECTS = $(BUILD_DIR)/boot.o
-C_OBJECTS = $(BUILD_DIR)/kernel.o
+C_OBJECTS = $(patsubst $(SRC_DIR)/%.c, $(BUILD_DIR)/%.o, $(C_SOURCES))
 
 # Целевые файлы
 KERNEL = $(BUILD_DIR)/kernel.bin
@@ -41,9 +43,10 @@ $(BUILD_DIR):
 $(BUILD_DIR)/boot.o: $(ASM_SOURCES) | $(BUILD_DIR)
 	$(AS) $(ASFLAGS) $(ASM_SOURCES) -o $@
 
-# Компиляция C
-$(BUILD_DIR)/kernel.o: $(C_SOURCES) | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -c $(C_SOURCES) -o $@
+# Компиляция C файлов (с поддержкой вложенных директорий)
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c | $(BUILD_DIR)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 # Линковка
 $(KERNEL): $(ASM_OBJECTS) $(C_OBJECTS)
@@ -94,6 +97,17 @@ info: $(KERNEL)
 	@file $(KERNEL)
 	@/opt/homebrew/Cellar/binutils/2.45/bin/readelf -h $(KERNEL) 2>/dev/null || echo "readelf not available"
 
+# Показать список исходных файлов
+list-sources:
+	@echo "=== C Source Files ==="
+	@echo "$(C_SOURCES)" | tr ' ' '\n'
+	@echo ""
+	@echo "=== ASM Source Files ==="
+	@echo "$(ASM_SOURCES)"
+	@echo ""
+	@echo "=== Object Files ==="
+	@echo "$(C_OBJECTS)" | tr ' ' '\n'
+
 # Помощь
 help:
 	@echo "Доступные команды:"
@@ -103,6 +117,7 @@ help:
 	@echo "  make debug    - Запустить с GDB (в другом терминале: gdb)"
 	@echo "  make clean    - Удалить собранные файлы"
 	@echo "  make info     - Показать информацию о ядре"
+	@echo "  make list-sources - Показать список всех исходных файлов"
 	@echo "  make help     - Показать эту справку"
 
-.PHONY: all run run-kernel run-serial debug clean info help
+.PHONY: all run run-kernel run-serial debug clean info list-sources help
