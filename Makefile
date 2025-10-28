@@ -39,18 +39,10 @@ all: $(KERNEL)
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-# Компиляция ассемблера
-$(BUILD_DIR)/boot.o: $(ASM_SOURCES) | $(BUILD_DIR)
-	$(AS) $(ASFLAGS) $(ASM_SOURCES) -o $@
-
-# Компиляция C файлов (с поддержкой вложенных директорий)
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c | $(BUILD_DIR)
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
-
 # Линковка
-$(KERNEL): $(ASM_OBJECTS) $(C_OBJECTS)
-	$(LD) $(LDFLAGS) -o $@ $(ASM_OBJECTS) $(C_OBJECTS)
+$(KERNEL): $(ASM_SOURCES) $(C_SOURCES) | $(BUILD_DIR)
+	zig build
+	cp zig-out/bin/kernel.bin $(KERNEL)
 
 # Создание ISO образа с GRUB
 $(ISO): $(KERNEL)
@@ -72,7 +64,7 @@ $(ISO): $(KERNEL)
 
 # Запуск ISO образа в QEMU (рекомендуется)
 run: $(ISO)
-	qemu-system-x86_64 -cdrom $(ISO)
+	qemu-system-x86_64 -cdrom $(ISO) -no-reboot -no-shutdown
 
 # Попытка запустить напрямую через -kernel (может не работать с 64-bit)
 run-kernel: $(KERNEL)

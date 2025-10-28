@@ -4,27 +4,24 @@
 #include <stddef.h>
 #include "terminal/terminal.h"
 
+extern void halt(void);
+
 // Главная функция ядра - вызывается из boot.asm
 void kernel_main(void) {
-    // Инициализируем терминал
-    terminal_initialize();
+    // Пробуем написать напрямую в VGA память
+    volatile uint16_t* vga = (volatile uint16_t*)0xB8000;
     
-    // Выводим приветствие
-    terminal_setcolor(vga_entry_color(VGA_COLOR_LIGHT_GREEN, VGA_COLOR_BLACK));
-    terminal_writestring("Hello, Kernel World!\n");
+    // Пишем "TEST" красным на черном фоне
+    vga[0] = 0x4F54; // 'T' красным
+    vga[1] = 0x4F45; // 'E' красным  
+    vga[2] = 0x4F53; // 'S' красным
+    vga[3] = 0x4F54; // 'T' красным
     
-    terminal_setcolor(vga_entry_color(VGA_COLOR_LIGHT_CYAN, VGA_COLOR_BLACK));
-    terminal_writestring("Welcome to your first operating system kernel!\n");
-    
-    terminal_setcolor(vga_entry_color(VGA_COLOR_LIGHT_GREY, VGA_COLOR_BLACK));
-    terminal_writestring("\nThis is a minimal x86_64 kernel written in C.\n");
-    terminal_writestring("Running in QEMU emulator.\n");
-    
-    terminal_setcolor(vga_entry_color(VGA_COLOR_YELLOW, VGA_COLOR_BLACK));
-    terminal_writestring("\nKernel initialized successfully!");
+    // Если это сработает, попробуем terminal
+    // terminal_initialize();
     
     // Бесконечный цикл - ядро не должно завершаться
     while(1) {
-        __asm__ volatile ("hlt");
+        halt();
     }
 }

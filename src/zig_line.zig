@@ -9,6 +9,6 @@ pub fn writeln(str: *const u8) void {
     write("\n", 1);
 }
 
-pub fn zig_line() void {
+export fn zig_line() void {
     writeln("Zig line");
 }

@@ -18,3 +18,7 @@ Thumbs.db
 
 # Debug files
 *.log
+
+# Zig files
+.zig-cache/
+zig-out/

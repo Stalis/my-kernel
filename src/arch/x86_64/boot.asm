@@ -54,7 +54,8 @@ _start:
 
     ; Делаем far jump в 64-битный код
     ; Это установит CS в code selector и переключит процессор в long mode
-    jmp gdt64.code:long_mode_start
+    ; Используем косвенный far jump через память
+    jmp far [jump_target]
 
 ; Проверка поддержки CPUID
 check_cpuid:
@@ -166,6 +167,12 @@ gdt64:
 .pointer:
     dw $ - gdt64 - 1
     dq gdt64
+
+; Far jump target для перехода в long mode
+jump_target:
+    dd long_mode_start  ; offset (32-bit)
+    dw gdt64.code       ; selector (16-bit)
+
 
     bits 64
 long_mode_start:
