@@ -7,8 +7,8 @@ LD = x86_64-elf-ld
 
 # Флаги
 ASFLAGS = -f elf64
-CFLAGS = -std=c11 -ffreestanding -O2 -Wall -Wextra -nostdlib -lgcc -m64
-LDFLAGS = -T linker.ld -nostdlib
+CFLAGS = -std=c11 -ffreestanding -O2 -Wall -Wextra -nostdlib -lgcc -m64 -mcmodel=large -mno-red-zone -mno-mmx -mno-sse -mno-sse2
+LDFLAGS = -m elf_x86_64 -T linker.ld -nostdlib
 
 # Директории
 SRC_DIR = src
@@ -47,15 +47,15 @@ $(KERNEL): $(ASM_OBJECTS) $(C_OBJECTS)
 
 # Запуск в QEMU
 run: $(KERNEL)
-	qemu-system-x86_64 -kernel $(KERNEL)
+	qemu-system-x86_64 -cpu qemu64 -machine q35 -kernel $(KERNEL)
 
 # Запуск с serial output (для отладки)
 run-serial: $(KERNEL)
-	qemu-system-x86_64 -kernel $(KERNEL) -serial stdio
+	qemu-system-x86_64 -cpu qemu64 -kernel $(KERNEL) -serial stdio
 
 # Запуск с отладкой (GDB)
 debug: $(KERNEL)
-	qemu-system-x86_64 -kernel $(KERNEL) -s -S
+	qemu-system-x86_64 -cpu qemu64 -kernel $(KERNEL) -s -S
 
 # Очистка
 clean:
@@ -66,7 +66,7 @@ info: $(KERNEL)
 	@echo "=== Kernel Info ==="
 	@ls -lh $(KERNEL)
 	@file $(KERNEL)
-	@readelf -h $(KERNEL) 2>/dev/null || echo "readelf not available"
+	@/opt/homebrew/Cellar/binutils/2.45/bin/readelf -h $(KERNEL) 2>/dev/null || echo "readelf not available"
 
 # Помощь
 help:

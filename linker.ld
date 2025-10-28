@@ -1,5 +1,8 @@
 /* linker.ld - Скрипт линковщика для ядра */
 
+OUTPUT_FORMAT(elf64-x86-64)
+OUTPUT_ARCH(i386:x86-64)
+
 /* Точка входа в наш kernel */
 ENTRY(_start)
 
