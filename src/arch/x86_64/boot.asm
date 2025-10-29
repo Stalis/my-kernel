@@ -33,6 +33,11 @@ section .bss
     pd_table:
         resb 4096
 
+    ; IDT - Interrupt Descriptor Table (256 записей по 16 байт)
+    align 16
+    idt64_table:
+        resb 256 * 16
+
 section .text
     bits 32
     global _start
@@ -168,6 +173,12 @@ gdt64:
     dw $ - gdt64 - 1
     dq gdt64
 
+; 64-битный IDT pointer
+idt64:
+.pointer:
+    dw 256 * 16 - 1  ; размер IDT - 1 (256 записей по 16 байт)
+    dq idt64_table   ; адрес IDT
+
 ; Far jump target для перехода в long mode
 jump_target:
     dd long_mode_start  ; offset (32-bit)
@@ -190,6 +201,10 @@ long_mode_start:
     ; Устанавливаем стек для 64-bit режима
     mov rsp, stack_top
 
+    ; Настраиваем базовую IDT (чтобы избежать Triple Fault)
+    call setup_idt
+    lidt [idt64.pointer]
+
     ; Вызываем C функцию kernel_main
     extern kernel_main
     call kernel_main
@@ -199,3 +214,118 @@ long_mode_start:
     cli
     hlt
     jmp .hang
+
+; Обработчики для разных исключений с номерами
+%macro EXCEPTION_HANDLER 1
+exception_handler_%1:
+    ; Выводим "E" и номер исключения
+    mov rax, 0x4f004f45  ; "E " красным
+    mov [0xb8000], rax
+    ; Выводим номер (в hex)
+    mov al, %1
+    shr al, 4
+    add al, '0'
+    cmp al, '9'
+    jle %%digit1
+    add al, 7  ; A-F
+%%digit1:
+    mov byte [0xb8002], al
+    mov byte [0xb8003], 0x4f
+    
+    mov al, %1
+    and al, 0x0F
+    add al, '0'
+    cmp al, '9'
+    jle %%digit2
+    add al, 7  ; A-F
+%%digit2:
+    mov byte [0xb8004], al
+    mov byte [0xb8005], 0x4f
+    
+    cli
+    hlt
+    jmp $
+%endmacro
+
+; Создаем обработчики для первых 32 исключений
+%assign i 0
+%rep 32
+    EXCEPTION_HANDLER i
+%assign i i+1
+%endrep
+
+; Обработчик по умолчанию для остальных (IRQ и т.д.)
+default_exception_handler:
+    mov rax, 0x4f3f4f45  ; "E?" красным
+    mov [0xb8000], rax
+    cli
+    hlt
+    jmp $
+
+; Инициализация IDT - заполняем записи обработчиками
+setup_idt:
+    push rax
+    push rbx
+    push rcx
+    push rdi
+    push rdx
+    
+    mov rdi, idt64_table
+    xor rcx, rcx  ; счетчик
+    
+.fill_exceptions:
+    ; Для первых 32 исключений используем специфичные обработчики
+    cmp rcx, 32
+    jge .fill_default
+    
+    ; Вычисляем адрес exception_handler_N
+    ; Каждый обработчик одинакового размера, поэтому используем таблицу
+    lea rax, [exception_handlers_table]
+    mov rax, [rax + rcx * 8]
+    jmp .set_entry
+    
+.fill_default:
+    ; Для остальных - обработчик по умолчанию
+    mov rax, default_exception_handler
+    
+.set_entry:
+    ; Формат 64-bit IDT entry (16 байт)
+    mov rbx, rax
+    
+    ; Биты 0-15 offset
+    mov word [rdi], ax
+    ; Selector (code segment)
+    mov word [rdi + 2], 0x0008
+    ; IST = 0
+    mov byte [rdi + 4], 0
+    ; Type = 0x8E (present, interrupt gate, DPL=0)
+    mov byte [rdi + 5], 0x8E
+    ; Биты 16-31 offset
+    shr rbx, 16
+    mov word [rdi + 6], bx
+    shr rbx, 16
+    ; Биты 32-63 offset
+    mov dword [rdi + 8], ebx
+    ; Reserved
+    mov dword [rdi + 12], 0
+    
+    ; Следующая запись
+    add rdi, 16
+    inc rcx
+    cmp rcx, 256
+    jl .fill_exceptions
+    
+    pop rdx
+    pop rdi
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+; Таблица адресов обработчиков исключений
+exception_handlers_table:
+%assign i 0
+%rep 32
+    dq exception_handler_%+i
+%assign i i+1
+%endrep

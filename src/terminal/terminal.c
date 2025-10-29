@@ -6,15 +6,20 @@
 static size_t terminal_row;
 static size_t terminal_column;
 static uint8_t terminal_color;
-static uint16_t* terminal_buffer;
+static volatile uint16_t* terminal_buffer;
 
-
+typedef struct {
+    enum vga_color foreground : 4;
+    enum vga_color background : 4;
+    unsigned char character : 8;
+} vga_entry_t;
 
 // Создание цветового атрибута из цвета текста и фона
 uint8_t vga_entry_color(enum vga_color fg, enum vga_color bg) {
     return fg | bg << 4;
 }
 
+// Создание VGA entry из символа и цвета
 // Создание VGA entry из символа и цвета
 uint16_t vga_entry(unsigned char c, uint8_t color) {
     return (uint16_t) c | (uint16_t) color << 8;
