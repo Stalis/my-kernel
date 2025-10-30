@@ -32,7 +32,7 @@ KERNEL = $(BUILD_DIR)/kernel.bin
 ISO = $(BUILD_DIR)/mykernel.iso
 
 # Цель по умолчанию
-all: $(KERNEL)
+all: $(ISO)
 
 # Создание директории build
 $(BUILD_DIR):
