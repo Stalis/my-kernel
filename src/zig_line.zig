@@ -1,11 +1,19 @@
-extern "c" fn terminal_write(str: *const u8, len: usize) void;
+extern fn terminal_write(str: [*:0]const u8, len: usize) void;
 
-pub fn write(str: *const u8, len: usize) void {
+pub fn strLen(str: [*:0]const u8) usize {
+    var i: usize = 0;
+    while (str[i] != 0) {
+        i += 1;
+    }
+    return i;
+}
+
+pub fn write(str: [*:0]const u8, len: usize) void {
     terminal_write(str, len);
 }
 
-pub fn writeln(str: *const u8) void {
-    write(str, str.len);
+pub fn writeln(str: [*:0]const u8) void {
+    write(str, strLen(str));
     write("\n", 1);
 }
 

@@ -52,6 +52,14 @@ pub fn build(b: *std.Build) void {
         kernel.addObjectFile(o_file);
     }
 
+    const zig_line_obj = b.addObject(.{ .name = "zig_line", .root_module = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .root_source_file = b.path("src/zig_line.zig"),
+    }) });
+    zig_line_obj.addIncludePath(b.path("src"));
+    kernel.addObject(zig_line_obj);
+
     const c_files = findAllCFiles(b) catch unreachable;
     for (c_files) |c_file| {
         kernel.root_module.addCSourceFile(.{
@@ -98,4 +106,12 @@ fn findAllAsmFiles(b: *std.Build) ![]AsmFile {
     try list.append(b.allocator, .{ .file = "src/arch/x86_64/io.asm", .output_name = "io.o" });
 
     return list.toOwnedSlice(b.allocator);
+}
+
+fn findAllZigFiles(b: *std.Build) ![]const []const u8 {
+    var files = std.ArrayList([]const u8){};
+
+    try files.append(b.allocator, "src/zig_line.zig");
+
+    return files.toOwnedSlice(b.allocator);
 }
